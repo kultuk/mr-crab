@@ -1,0 +1,79 @@
+# Copy to config.toml and fill in. config.toml is git-ignored — it holds secrets.
+
+[steam]
+# Steamworks → Users & Permissions → Manage Groups → create a "Financial API Group".
+# The key is shown on that group's page.
+financial_api_key = "YOUR_FINANCIAL_API_KEY"
+
+# Optional. Your game's app ID (the number in its store page URL), or a list of
+# them. Leave it out to cover every game with sales on this account. Only needed
+# for an unreleased game (no sales yet, so it can't be found) or to report on
+# specific games only.
+# app_id = [123456, 234567]
+
+# Count in-game purchases (MicroTxn) as well as game copies.
+include_microtxn = false
+
+# Include sales you can see through view grants from other partners.
+include_view_grants = false
+
+[report]
+# Which reports to send. The daily report is on unless set to false; weekly,
+# monthly and yearly summaries (of each finished week, month or year) are off
+# unless set to true.
+daily = true
+weekly = false
+monthly = false
+yearly = false
+
+# A discount has ended once the Steam store page no longer shows it. Only if the
+# store can't be reached: it has ended after this many days with no discounted
+# purchases.
+discount_end_grace_days = 7
+
+# When a discount ends it's compared with the last one of the same name, ignoring
+# years and dates. List names here that should count as the same event.
+same_discounts = [
+    # ["Indie Games Showcase", "Indie Games Showcase Live"],
+]
+
+# The first block of the daily report counts every package except the ones in
+# [[report.product]] below, so a bundle's game copy counts here and its
+# soundtrack copy in the soundtrack block.
+# Optional: its name (default: your game's name from the sales data) and an icon
+# shown before it (default: 🎮; icon = "" for none).
+# title = "My Steam Game"
+# icon = "🎮"
+# Reviews in other languages get a translation (MyMemory, free) into this
+# language. "" = no translation.
+translate_reviews_to = "en"
+
+# Extra blocks in the daily report, each limited to some Steam packages. Package IDs are in Steamworks, or on the store page's "Add to cart" form.
+[[report.product]]
+package_ids = [1234567]
+# Optional: name (default: the package's name from the sales data) and icon
+# (default: 🎵 if the name includes "soundtrack", otherwise none).
+# name = "My Steam Game Soundtrack"
+# icon = "🎵"
+
+[itch]
+# itch.io: an API key from https://itch.io/user/settings/api-keys. Until it's
+# filled in, itch.io is left out. It covers all your published games, unless
+# you list some with game_ids (the number in the game's dashboard URL).
+api_key = "YOUR_ITCH_API_KEY"
+# game_ids = [1234567]
+# icon = "🕹️"
+# Views only show at a milestone, and so do downloads of free games. Set this
+# to false to show every download of free games too.
+# quiet_free_downloads = false
+# Set this to false to leave free games out altogether (paid games only).
+# free_games = false
+
+[storage]
+db_path = "sales.db"
+
+[notify.telegram]
+# From @BotFather. chat_id: run `python -m mr_crab --telegram-chat-id`.
+# Until both are filled in, messages are printed instead of sent.
+bot_token = "YOUR_BOT_TOKEN"
+chat_id = "YOUR_CHAT_ID"
