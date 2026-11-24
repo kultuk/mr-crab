@@ -94,6 +94,7 @@ More about each message (milestones, summaries, discounts, reviews, alerts) is i
 - [Setup](docs/setup.md): installing on macOS, Linux and Windows, the Steam key, first run, command-line flags and Telegram
 - [Scheduling](docs/scheduling.md): running it every day with launchd, cron or Task Scheduler, and the logs
 - [How it works and your data](docs/data.md): how syncing works and what's kept in `sales.db`
+- [Changelog](CHANGELOG.md): what changed in each version
 
 ## Tests
 

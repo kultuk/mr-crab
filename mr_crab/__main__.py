@@ -9,7 +9,7 @@ from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from datetime import date, timedelta
 
-from . import db, report
+from . import __version__, db, report
 from .config import Config, load_config
 from .notify import ConsoleNotifier, Message, make_notifier, telegram_chat_ids
 from .steam_api import SteamFinancialClient
@@ -61,6 +61,7 @@ def setup_logging(log_file: str | None) -> None:
 
 def parse_args(argv):
     p = argparse.ArgumentParser(description="Mr Crab: daily sales reports")
+    p.add_argument("--version", action="version", version=f"Mr Crab {__version__}")
     p.add_argument("--config", default="config.toml")
     p.add_argument("--date", type=date.fromisoformat,
                    help="Report day (YYYY-MM-DD, Pacific Time). Default: yesterday.")

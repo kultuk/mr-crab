@@ -8,6 +8,13 @@ from helpers import FakeClient, row, ReportTestCase
 
 
 class CliTest(ReportTestCase):
+    def test_version(self):
+        from mr_crab import __version__
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), self.assertRaises(SystemExit):
+            main(["--version"])
+        self.assertEqual(out.getvalue(), f"Mr Crab {__version__}\n")
+
     def test_telegram_link_and_escaping(self):
         from mr_crab.notify import Message, TelegramNotifier
         with mock.patch("mr_crab.notify.requests.post") as post:
