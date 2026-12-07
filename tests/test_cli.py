@@ -4,7 +4,7 @@ import io
 from unittest import mock
 
 from mr_crab.__main__ import main
-from helpers import FakeClient, row, ReportTestCase
+from helpers import FakeClient, plain, row, ReportTestCase
 
 
 class CliTest(ReportTestCase):
@@ -87,7 +87,7 @@ class CliTest(ReportTestCase):
             out = io.StringIO()
             with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
                 code = main(["--config", str(self.dir / "config.toml"), "--date", "2026-11-20"], client=client)
-            return code, out.getvalue()
+            return code, plain(out.getvalue())
         code, out = run("403 from Steam: check the Financial API key")
         self.assertEqual(code, 1)
         self.assertEqual(out, "⚠️ Mr Crab failed\n403 from Steam: check the Financial API key\n\n")

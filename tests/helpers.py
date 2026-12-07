@@ -2,11 +2,19 @@
 import contextlib
 from datetime import date
 import io
+import re
 import tempfile
 import unittest
 from pathlib import Path
 
 from mr_crab.__main__ import main
+
+_PAD = re.compile(":[\u2007\u2002 \u2008\u2009\u200a]+")
+
+
+def plain(text: str) -> str:
+    """The text without the alignment spaces after each label ("Copies:   5" → "Copies: 5")."""
+    return _PAD.sub(": ", text)
 
 
 def row(date, units, usd, discount=0, returned=0):
@@ -114,4 +122,4 @@ class ReportTestCase(unittest.TestCase):
                  client=FakeClient(data, store) if steam else None,
                  today=date.fromisoformat(today) if today else None,
                  translator=fake_translate, itch_client=itch)
-        return out.getvalue()
+        return plain(out.getvalue())

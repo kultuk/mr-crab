@@ -7,6 +7,7 @@ import sys
 import traceback
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
+from dataclasses import replace
 from datetime import date, timedelta
 
 from . import __version__, db, report
@@ -137,6 +138,7 @@ def daily_messages(cfg: Config, conn, args, day: date, apps: list[int], store_di
             continue
         r = report.build_daily(conn, day, cfg.app_ids, cfg.include_microtxn, package_ids, title, exclude,
                                icon, wishlist_apps)
+        r.minor = frozenset(cfg.minor)
         if store_discount:  # spot a new discount on the Steam store page
             report.check_store_discount(
                 conn, r, report.report_packages(conn, package_ids, exclude, cfg.app_ids), store_discount)
@@ -149,15 +151,16 @@ def daily_messages(cfg: Config, conn, args, day: date, apps: list[int], store_di
         return []
     reports = [r for _, r in built]
     if not any(report.has_changes(r) for r in reports):
-        # Nothing changed since the last report: don't send, but count it as done.
+        # Nothing changed since the last report (or only minor rows): don't send, but count
+        # it as done. Minor rows keep their last reported number, so nothing is lost.
         log(f"No changes since the last report; daily report for {day} not sent.")
         if not args.dry_run:
             for ref, r in built:
                 db.mark_sent(conn, "daily", ref)
-                report.save_daily_snapshot(conn, r)
+                report.save_daily_snapshot(conn, r, shown=False)
         return []
     since = report.report_period_start(conn, day)  # a missed day: show the whole period
-    out = [(Message("daily", report.format_dailies(day, reports, since)), "daily", built)]
+    out = [(Message("daily", report.format_dailies(day, reports, since, cfg.quiet)), "daily", built)]
     reached = report.format_milestones(reports)  # recorded with the daily report's totals
     if reached:
         out.append((Message("milestone", reached), "milestone", []))
@@ -194,10 +197,10 @@ def summary_messages(cfg: Config, conn, day: date, apps: list[int], items: list 
                                            product_pkgs, cfg.icon, apps, shown)]
             reports += [report.build_period(conn, start, end, cfg.app_ids, cfg.include_microtxn, p.package_ids,
                                             p.name, [], p.icon, [], shown) for p in cfg.products]
-        more = [b for b in (report.period_block(conn, i, start, end) for i in items) if b]
+        more = [b for b in (report.period_block(conn, i, start, end, cfg.quiet) for i in items) if b]
         if not reports and not more:  # nothing to show yet (e.g. totals saved only since mid-period)
             continue
-        text = report.format_period(report.period_heading(kind, start, end), reports, more)
+        text = report.format_period(report.period_heading(kind, start, end), reports, more, cfg.quiet)
         out.append((Message("summary", text), "summary", [(ref, None)]))
     return out
 
@@ -225,7 +228,7 @@ def discount_messages(cfg: Config, conn, args, day: date, first_run: bool, store
         # Reply to the message about the previous run of this sale, if it was sent.
         reply_to = next((m for s in g if s.previous
                          for m in [db.get_message_id(conn, "discount", str(s.previous.discount_id))] if m), None)
-        out.append((Message("discount", report.format_discount_group(g), reply_to), "discount", r))
+        out.append((Message("discount", report.format_discount_group(g, cfg.quiet), reply_to), "discount", r))
     return out
 
 
@@ -407,6 +410,8 @@ def other_store_items(cfg: Config, conn, args, today, itch_client) -> tuple[list
             alerts += store_status(conn, args, "itch", "itch.io", None)
         except Exception as e:
             alerts += store_status(conn, args, "itch", "itch.io", e)
+    for item in items:  # minor measures: a change in them alone doesn't send a report
+        item.measures = [replace(m, quiet=True) if m.key in cfg.minor else m for m in item.measures]
     if items:
         report.record_totals(conn, items, today or report.today())
     return items, alerts

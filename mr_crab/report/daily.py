@@ -7,7 +7,8 @@ from datetime import date, timedelta
 
 from .. import db
 from .totals import TotalsReport
-from .formatting import milestone, is_round, _change, _dmy, delta_int, delta_money, format_bundles, label, money
+from .formatting import (Row, layout, milestone, is_round, _change, _dmy, delta_int, delta_money,
+                         format_bundles, label, money)
 from .data import _bundle_diff, _bundles_through, _filter, _totals_through, _wishlists_through
 
 
@@ -33,6 +34,7 @@ class DailyReport:
     store_discount: int | None = None  # live discount % on the Steam store (None = unknown)
     discount_started: bool = False     # a discount appeared since the last report
     milestones_seen: dict = field(default_factory=dict)  # highest milestone announced, per measure
+    minor: frozenset = frozenset()  # rows whose change alone doesn't send a report ("wishlists")
 
     @property
     def refunds_delta(self) -> int:
@@ -94,13 +96,19 @@ def bundle_changes(r: DailyReport) -> list[tuple[str, int]]:
     return _bundle_diff(r.bundles, r.prev_bundles, r.bundle_names)
 
 
-def save_daily_snapshot(conn, r) -> None:
-    """Saves what this block's next report compares with."""
+def save_daily_snapshot(conn, r, shown: bool = True) -> None:
+    """Saves what this block's next report compares with.
+
+    `shown`: the block went out in a report. When it didn't, minor rows (like
+    wishlists) keep their last reported number, so their change shows in full the
+    next time a report goes out.
+    """
     if isinstance(r, TotalsReport):
-        r.save(conn)
+        r.save(conn, shown)
         return
+    wishlists = r.prev_wishlists if not shown and "wishlists" in r.minor else r.wishlists
     db.set_state(conn, r.snapshot_key, f"{r.units}|{r.revenue!r}|{r.refunds}|{r.refunded!r}"
-                 + (f"|{r.wishlists}" if r.wishlists is not None else ""))
+                 + (f"|{wishlists}" if r.wishlists is not None else ""))
     db.set_state(conn, f"bundles:{r.snapshot_key}", json.dumps(r.bundles))
     db.set_state(conn, "last_daily_day", r.day.isoformat())
     seen = dict(r.milestones_seen)
@@ -150,49 +158,52 @@ def format_milestones(reports: list) -> str | None:
 
 
 def has_changes(r) -> bool:
-    """Whether any line of this product's block shows a change."""
+    """Whether this product's block has a change worth a report: in a row that isn't
+    minor, or a milestone reached (even by a minor row)."""
     if isinstance(r, TotalsReport):
         return r.has_changes()
+    wishlists = r.wishlists is not None and r.wishlists != r.prev_wishlists
     return (r.units_delta != 0 or delta_money(r.revenue_delta) != "$0"
             or r.refunds_delta > 0 or r.discount_started
-            or (r.wishlists is not None and r.wishlists != r.prev_wishlists)
-            or bool(bundle_changes(r)))
+            or (wishlists and "wishlists" not in r.minor)
+            or bool(bundle_changes(r)) or bool(_passed(r)))
 
 
-def format_daily(r: DailyReport) -> str:
+def format_daily(r: DailyReport, quiet: bool = False) -> str:
     """One product's block, without the date (see format_dailies)."""
     du, dr = delta_int(r.units_delta), delta_money(r.revenue_delta)
-    text = label(r.icon, r.title)
+    rows = []
     if r.units or r.units_delta:  # a game with no copies yet: just its other lines
-        text += (f"\nCopies: {r.units:,}{_change(du)}"
-                 f"\nSales: {money(r.revenue)}{_change(dr)}")
+        rows += [Row("💿", "Copies", f"{r.units:,}{_change(du)}", labelled_icon=False),
+                 Row("💵", "Sales", f"{money(r.revenue)}{_change(dr)}", labelled_icon=False)]
     if r.refunds_delta > 0:  # only when something was refunded since the last report
-        text += f"\n😢 Refunds: {r.refunds_delta} (−{money(r.refunded_delta)})"
+        rows.append(Row("😢", "Refunds", f"{r.refunds_delta} (−{money(r.refunded_delta)})"))
     if r.wishlists is not None:
-        text += f"\n❤️ Wishlists: {r.wishlists:,}{_change(delta_int(r.wishlists - r.prev_wishlists))}"
+        rows.append(Row("❤️", "Wishlists",
+                        f"{r.wishlists:,}{_change(delta_int(r.wishlists - r.prev_wishlists))}"))
     if r.discount_started:
-        text += f"\n🏷️ Discount started today! (−{r.store_discount}%)"
+        rows.append(Row("🏷️", None, f"Discount started today! (−{r.store_discount}%)",
+                        quiet=f"−{r.store_discount}% started today", align=False))
     changes = bundle_changes(r)
     if changes:  # copies sold in bundles since the last report (already counted in Copies)
         total = sum(n for _, n in changes)
-        if len(changes) == 1 and total == r.units_delta:
-            text += f"\n📦 Bundles: All from {changes[0][0]}"
-        else:
-            text += f"\n📦 Bundles: {format_bundles(changes)}"
-    return text
+        what = (f"All from {changes[0][0]}" if len(changes) == 1 and total == r.units_delta
+                else format_bundles(changes))
+        rows.append(Row("📦", "Bundles", what, align=False))
+    return "\n".join([label(r.icon, r.title)] + layout(rows, quiet))
 
 
-def format_dailies(day: date, reports: list, since: date | None = None) -> str:
+def format_dailies(day: date, reports: list, since: date | None = None, quiet: bool = False) -> str:
     """The day's message: the date on top, then each product's block.
 
     `since`: the first day covered, when the report covers more than one day
-    (a missed run), shown as "21/11 - 22/11/2026".
+    (a missed run), shown as "21/11 - 22/11/2026". `quiet`: emoji and numbers only.
     """
     if since and since < day:
         top = f"{since.strftime('%d/%m' if since.year == day.year else '%d/%m/%Y')} - {_dmy(day)}"
     else:
         top = _dmy(day)
-    return "\n\n".join([top] + [r.format() if isinstance(r, TotalsReport) else format_daily(r)
+    return "\n\n".join([top] + [r.format(quiet) if isinstance(r, TotalsReport) else format_daily(r, quiet)
                                for r in reports if not (isinstance(r, TotalsReport) and r.hidden())])
 
 

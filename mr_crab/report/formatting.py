@@ -1,6 +1,42 @@
 """Number, date and text formatting shared by every message."""
 from __future__ import annotations
 
+from dataclasses import dataclass
+
+from .align import align
+
+
+@dataclass
+class Row:
+    """One line of a product's block, which can be shown in full or quietly.
+
+    Full: "Copies: 1,240 (+3)", or "😢 Refunds: 1 (−$4)" when `labelled_icon`.
+    Quiet: the icon and the value only, "💿 1,240 (+3)" (`quiet` replaces the value there).
+    With no `label`, the full line is just the value ("🏷️ Discount started today! (−40%)").
+    """
+    icon: str
+    label: str | None
+    value: str
+    quiet: str | None = None
+    labelled_icon: bool = True  # the icon also shows in full mode
+    align: bool = True          # line the value up with the block's other aligned rows (full mode)
+
+    def head(self) -> str:
+        return f"{self.icon} {self.label}:" if self.labelled_icon else f"{self.label}:"
+
+    def full(self) -> str:
+        if self.label is None:
+            return f"{self.icon} {self.value}" if self.labelled_icon else self.value
+        return f"{self.head()} {self.value}"
+
+
+def layout(rows: list[Row], quiet: bool = False) -> list[str]:
+    """The block's lines: quiet (icon and value), or full with the aligned rows' values lined up."""
+    if quiet:
+        return [f"{r.icon} {r.quiet if r.quiet is not None else r.value}" for r in rows]
+    aligned = [r for r in rows if r.align and r.label is not None]
+    heads = dict(zip(map(id, aligned), align([r.head() for r in aligned]))) if len(aligned) > 1 else {}
+    return [heads[id(r)] + r.value if id(r) in heads else r.full() for r in rows]
 
 
 def format_bundles(changes: list[tuple[str, int]]) -> str:

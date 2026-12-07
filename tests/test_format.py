@@ -3,7 +3,7 @@ import contextlib
 import io
 
 from mr_crab.__main__ import main
-from helpers import FakeClient, row, ReportTestCase
+from helpers import FakeClient, plain, row, ReportTestCase
 
 
 class FormatTest(ReportTestCase):
@@ -60,7 +60,7 @@ class FormatTest(ReportTestCase):
         out = io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
             main(["--config", str(self.dir / "config.toml"), "--date", "2026-11-20"], client=client)
-        out = out.getvalue()
+        out = plain(out.getvalue())
         self.assertIn("20/11/2026\n\n🎮 Fake Game\nCopies: 3", out)
         self.assertIn("\n\n🎵 Fake Game Soundtrack\nCopies: 1", out)
 

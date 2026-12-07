@@ -1,3 +1,3 @@
 """Mr Crab: daily sales reports from Steam and itch.io."""
 
-__version__ = "1.0"
+__version__ = "1.1"

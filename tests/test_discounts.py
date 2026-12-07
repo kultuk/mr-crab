@@ -5,7 +5,7 @@ import io
 from unittest import mock
 
 from mr_crab.__main__ import main
-from helpers import FakeClient, row, ReportTestCase
+from helpers import FakeClient, plain, row, ReportTestCase
 
 
 class DiscountTest(ReportTestCase):
@@ -118,7 +118,7 @@ class DiscountTest(ReportTestCase):
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
             main(["--config", str(self.dir / "config.toml"), "--date", "2026-10-20",
                   "--report-past-discounts"], client=client)
-        out = out.getvalue()
+        out = plain(out.getvalue())
         self.assertIn("Steam Autumn Sale 2026\n01/10\n\n🎮 Steam sales (−30%)\n"
                       "Copies: 5 (5/day)\nSales: $40 ($40/day)\n"
                       "↔️ Last sale was with 3 copies, $30", out)

@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 
 from .. import db
-from .formatting import _change, delta_int, delta_money, is_round, label, milestone, money
+from .formatting import Row, _change, delta_int, delta_money, is_round, label, layout, milestone, money
 
 
 @dataclass
@@ -22,6 +22,7 @@ class Measure:
     money: bool = False
     quiet: bool = False  # a change in this alone doesn't count, unless it reaches a milestone
     line: bool = True    # shown as "Label: total (+change)"; False = shown in its own way
+    icon: str = ""       # shown instead of the label in quiet mode ("🛍️ 212 (+2)")
 
 
 @dataclass
@@ -103,17 +104,17 @@ class TotalsReport:
         or only quiet measures like views, with no milestone)."""
         return not self.has_changes()
 
-    def format(self) -> str:
-        lines = [label(self.icon, self.title)]
-        for m in self.item.measures:
-            if m.line:
-                lines.append(f"{m.label}: {_fmt(m, self.item.values.get(m.key, 0))}{_change(self._delta(m))}")
+    def format(self, quiet: bool = False) -> str:
+        rows = [Row(m.icon, m.label, f"{_fmt(m, self.item.values.get(m.key, 0))}{_change(self._delta(m))}",
+                    labelled_icon=False)
+                for m in self.item.measures if m.line]
         new = int(self._diff(Measure("ratings", "", None)))
         if new and "rating" in self.item.values:  # only when the number of ratings changed
-            count = int(self.item.values["ratings"])
-            lines.append(f"⭐ Rating: {self.item.values['rating']:.1f} "
-                         f"({count:,} rating{'' if count == 1 else 's'}, {delta_int(new)})")
-        return "\n".join(lines)
+            count, rating = int(self.item.values["ratings"]), self.item.values["rating"]
+            rows.append(Row("⭐", "Rating", f"{rating:.1f} ({count:,} rating{'' if count == 1 else 's'}, "
+                                            f"{delta_int(new)})",
+                            quiet=f"{rating:.1f} ({count:,}, {delta_int(new)})"))
+        return "\n".join([label(self.icon, self.title)] + layout(rows, quiet))
 
     def passed(self) -> list[tuple[Measure, int]]:
         """(measure, milestone) reached since the last report and not announced before."""
@@ -135,9 +136,14 @@ class TotalsReport:
         extra = " 🤩🤩" if any(is_round(n) for _, n in passed) else ""
         return f"🎉 {label(self.icon, self.title)} reached {what}!{extra}"
 
-    def save(self, conn) -> None:
+    def save(self, conn, shown: bool = True) -> None:
+        """Saves what the next report compares with. A block that wasn't shown keeps its
+        quiet measures' last reported numbers, so their change shows in full next time."""
         # Keep last time's numbers for anything this run couldn't get (e.g. the rating).
-        db.set_state(conn, f"totals:{self.item.key}", json.dumps({**self.prev, **self.item.values}))
+        values = {**self.prev, **self.item.values}
+        if not shown or self.hidden():
+            values.update({m.key: self.prev[m.key] for m in self.item.measures if m.quiet and m.key in self.prev})
+        db.set_state(conn, f"totals:{self.item.key}", json.dumps(values))
         seen = dict(self.milestones_seen)
         for m, n in self.passed():
             seen[m.key] = max(n, seen.get(m.key, 0))
@@ -145,7 +151,7 @@ class TotalsReport:
         conn.commit()
 
 
-def period_block(conn, item: StoreItem, start: date, end: date) -> str | None:
+def period_block(conn, item: StoreItem, start: date, end: date, quiet: bool = False) -> str | None:
     """An item's block in a summary: the change from start to end (both included).
 
     None if no totals were saved before the period began (history starts when the
@@ -154,11 +160,10 @@ def period_block(conn, item: StoreItem, start: date, end: date) -> str | None:
     before, after = totals_on(conn, item, start - timedelta(days=1)), totals_on(conn, item, end)
     if before is None or after is None:
         return None
-    lines = [label(item.icon, item.title)]
-    for m in item.measures:
-        if m.line:
-            lines.append(f"{m.label}: {_fmt(m, after.get(m.key, 0) - before.get(m.key, 0))}")
+    rows = [Row(m.icon, m.label, _fmt(m, after.get(m.key, 0) - before.get(m.key, 0)), labelled_icon=False)
+            for m in item.measures if m.line]
     if "ratings" in after and "ratings" in before and after["ratings"] > before["ratings"]:
-        new = int(after["ratings"] - before["ratings"])
-        lines.append(f"⭐ New ratings: {new} (average {after['rating']:.1f})")
-    return "\n".join(lines)
+        new, rating = int(after["ratings"] - before["ratings"]), after["rating"]
+        rows.append(Row("⭐", "New ratings", f"{new} (average {rating:.1f})",
+                        quiet=f"+{new} (average {rating:.1f})"))
+    return "\n".join([label(item.icon, item.title)] + layout(rows, quiet))
