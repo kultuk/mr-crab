@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1 (07/12/2026)
 
 - **Quiet mode:** `quiet = true` under `[report]` shows each line as just its emoji and numbers ("💿 1,240 (+3)" instead of "Copies: 1,240 (+3)"), in the daily report, summaries and discount-ended messages.
 - **Lined-up numbers:** without quiet mode, the numbers in each block now start at the same point, padded for Telegram on Android's font.
