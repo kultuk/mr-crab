@@ -136,9 +136,14 @@ class TotalsReport:
         extra = " 🤩🤩" if any(is_round(n) for _, n in passed) else ""
         return f"🎉 {label(self.icon, self.title)} reached {what}!{extra}"
 
-    def save(self, conn) -> None:
+    def save(self, conn, shown: bool = True) -> None:
+        """Saves what the next report compares with. A block that wasn't shown keeps its
+        quiet measures' last reported numbers, so their change shows in full next time."""
         # Keep last time's numbers for anything this run couldn't get (e.g. the rating).
-        db.set_state(conn, f"totals:{self.item.key}", json.dumps({**self.prev, **self.item.values}))
+        values = {**self.prev, **self.item.values}
+        if not shown or self.hidden():
+            values.update({m.key: self.prev[m.key] for m in self.item.measures if m.quiet and m.key in self.prev})
+        db.set_state(conn, f"totals:{self.item.key}", json.dumps(values))
         seen = dict(self.milestones_seen)
         for m, n in self.passed():
             seen[m.key] = max(n, seen.get(m.key, 0))

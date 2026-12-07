@@ -38,6 +38,7 @@ class Config:
     monthly: bool = False
     yearly: bool = False
     quiet: bool = False    # emoji and numbers only, without the labels ("💿 1,240 (+3)")
+    minor: list[str] = field(default_factory=list)  # rows whose change alone doesn't send a report
     itch_api_key: str = ""   # [itch]: itch.io is on once this is set
     itch_game_ids: list[int] = field(default_factory=list)  # optional; empty = all published games
     itch_icon: str = "🕹️"
@@ -62,6 +63,20 @@ def _app_ids(value) -> list[int]:
     """`app_id` may be one number or a list of numbers."""
     values = value if isinstance(value, list) else [value]
     return [int(v) for v in values if v]
+
+
+MINOR_ROWS = ("wishlists", "purchases", "earnings", "downloads", "views", "ratings")
+
+
+def _minor(value) -> list[str]:
+    """`minor`: rows whose change alone doesn't send a report, like ["wishlists"]."""
+    names = [str(v).strip().lower() for v in (value if isinstance(value, list) else [value])]
+    names = ["ratings" if n == "rating" else n for n in names if n]
+    unknown = [n for n in names if n not in MINOR_ROWS]
+    if unknown:
+        raise SystemExit(f"Unknown row in report.minor: {', '.join(unknown)}. "
+                         f"It can list: {', '.join(MINOR_ROWS)}.")
+    return names
 
 
 def load_config(path: str | Path) -> Config:
@@ -99,6 +114,7 @@ def load_config(path: str | Path) -> Config:
         monthly=report.get("monthly", False) is True,
         yearly=report.get("yearly", False) is True,
         quiet=report.get("quiet", False) is True,
+        minor=_minor(report.get("minor", [])),
         itch_api_key=str(itch.get("api_key", "")),
         itch_game_ids=_app_ids(itch.get("game_ids", [])),
         itch_icon=str(itch.get("icon", "🕹️")),

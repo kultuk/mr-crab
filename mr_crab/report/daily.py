@@ -34,6 +34,7 @@ class DailyReport:
     store_discount: int | None = None  # live discount % on the Steam store (None = unknown)
     discount_started: bool = False     # a discount appeared since the last report
     milestones_seen: dict = field(default_factory=dict)  # highest milestone announced, per measure
+    minor: frozenset = frozenset()  # rows whose change alone doesn't send a report ("wishlists")
 
     @property
     def refunds_delta(self) -> int:
@@ -95,13 +96,19 @@ def bundle_changes(r: DailyReport) -> list[tuple[str, int]]:
     return _bundle_diff(r.bundles, r.prev_bundles, r.bundle_names)
 
 
-def save_daily_snapshot(conn, r) -> None:
-    """Saves what this block's next report compares with."""
+def save_daily_snapshot(conn, r, shown: bool = True) -> None:
+    """Saves what this block's next report compares with.
+
+    `shown`: the block went out in a report. When it didn't, minor rows (like
+    wishlists) keep their last reported number, so their change shows in full the
+    next time a report goes out.
+    """
     if isinstance(r, TotalsReport):
-        r.save(conn)
+        r.save(conn, shown)
         return
+    wishlists = r.prev_wishlists if not shown and "wishlists" in r.minor else r.wishlists
     db.set_state(conn, r.snapshot_key, f"{r.units}|{r.revenue!r}|{r.refunds}|{r.refunded!r}"
-                 + (f"|{r.wishlists}" if r.wishlists is not None else ""))
+                 + (f"|{wishlists}" if r.wishlists is not None else ""))
     db.set_state(conn, f"bundles:{r.snapshot_key}", json.dumps(r.bundles))
     db.set_state(conn, "last_daily_day", r.day.isoformat())
     seen = dict(r.milestones_seen)
@@ -151,13 +158,15 @@ def format_milestones(reports: list) -> str | None:
 
 
 def has_changes(r) -> bool:
-    """Whether any line of this product's block shows a change."""
+    """Whether this product's block has a change worth a report: in a row that isn't
+    minor, or a milestone reached (even by a minor row)."""
     if isinstance(r, TotalsReport):
         return r.has_changes()
+    wishlists = r.wishlists is not None and r.wishlists != r.prev_wishlists
     return (r.units_delta != 0 or delta_money(r.revenue_delta) != "$0"
             or r.refunds_delta > 0 or r.discount_started
-            or (r.wishlists is not None and r.wishlists != r.prev_wishlists)
-            or bool(bundle_changes(r)))
+            or (wishlists and "wishlists" not in r.minor)
+            or bool(bundle_changes(r)) or bool(_passed(r)))
 
 
 def format_daily(r: DailyReport, quiet: bool = False) -> str:

@@ -42,6 +42,7 @@ Views: 18,402 (+64)
 - Numbers from 1 up are rounded to whole numbers (whole dollars); smaller amounts keep their decimals, like $0.45.
 - **Lined-up numbers:** within a block, the numbers start at the same point. Telegram's font gives each letter its own width, so the labels are padded with a mix of normal and narrower spaces, measured for Telegram on Android (on iPhone, Mac or desktop they may be a little off). Long lines like bundles aren't lined up.
 - If nothing changed in any block, no message is sent that day.
+- **Minor rows:** to skip the report when only some rows changed, list them in `minor` under `[report]`, for example `minor = ["wishlists"]`. The change isn't lost: the next report that goes out shows all of it ("❤️ Wishlists: 3,918 (+6)" after three quiet days of +2), and a milestone still sends a report. It can list `wishlists`, and for itch.io `purchases`, `earnings`, `downloads`, `views` and `ratings`.
 - **A missed day** (for example the computer was off) is included in the next report: the brackets cover everything since the last report, and the date line shows the period, like `21/11 - 22/11/2026`.
 
 ## Quiet mode

@@ -175,3 +175,51 @@ class DailyTest(ReportTestCase):
         out = self.run_main({"2026/11/22": [row("2026/11/22", 2, 20)]}, "--date", "2026-11-22")
         self.assertIn("Copies: 51 (+2)", out)
         self.assertNotIn("reached", out)
+
+
+class MinorRowsTest(ReportTestCase):
+    """`minor = ["wishlists"]`: a change in wishlists alone doesn't send a report, and the next
+    report shows the whole change since wishlists were last shown."""
+
+    def setUp(self):
+        super().setUp()
+        (self.dir / "config.toml").write_text(
+            '[steam]\nfinancial_api_key = "x"\n[report]\nminor = ["wishlists"]\n')
+        self.adds = {"2026-11-19": 11, "2026-11-20": 2, "2026-11-21": 3, "2026-11-22": 1, "2026-11-23": 4}
+        self.data = {f"2026/11/{d}": [] for d in range(19, 24)}  # Steam publishes every day
+        self.data["2026/11/19"] = [row("2026/11/19", 1, 10)]
+        self.data["2026/11/22"] = [row("2026/11/22", 1, 10)]
+
+    def report(self, day):
+        client = FakeClient(self.data)
+        client.get_wishlist = lambda appid, d: {"app_min_date": "2026-11-19", "wishlist_summary": {
+            "wishlist_adds": self.adds.get(d, 0), "wishlist_deletes": 0,
+            "wishlist_purchases": 0, "wishlist_gifts": 0}}
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+            main(["--config", str(self.dir / "config.toml"), "--date", day], client=client)
+        return plain(out.getvalue())
+
+    def test_wishlists_alone_wait_for_the_next_report(self):
+        self.assertIn("❤️ Wishlists: 11 (+11)", self.report("2026-11-19"))
+        self.assertEqual(self.report("2026-11-20"), "")  # 11 → 13: wishlists only, no message
+        self.assertEqual(self.report("2026-11-21"), "")  # 13 → 16
+        out = self.report("2026-11-22")  # a sale: the report shows the wishlists' change since the 19th
+        self.assertIn("Copies: 2 (+1)\nSales: $20 (+$10)\n❤️ Wishlists: 17 (+6)", out)
+        self.assertTrue(out.startswith("22/11/2026\n"), out)  # one day, not a range: the 20th and 21st count as done
+
+    def test_milestone_still_sends(self):
+        self.report("2026-11-19")
+        self.data["2026/11/22"] = []
+        for day in ("2026-11-20", "2026-11-21", "2026-11-22"):
+            self.report(day)  # 11 → 17, wishlists only
+        out = self.report("2026-11-23")  # 17 → 21: reached 20
+        self.assertIn("❤️ Wishlists: 21 (+10)", out)
+        self.assertIn("reached 20 wishlists!", out)
+
+    def test_unknown_row(self):
+        (self.dir / "config.toml").write_text(
+            '[steam]\nfinancial_api_key = "x"\n[report]\nminor = ["wishlist"]\n')
+        with self.assertRaises(SystemExit) as e:
+            self.report("2026-11-19")
+        self.assertIn("Unknown row in report.minor: wishlist", str(e.exception))

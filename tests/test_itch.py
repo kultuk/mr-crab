@@ -42,7 +42,7 @@ class ItchTest(ReportTestCase):
         self.assertNotIn("itch.io", out)
         # Views reach a milestone: the block and the milestone both go out.
         out = self.run_main({"2026/11/23": []}, "--date", "2026-11-23", itch=FakeItch([itch_game(views=203)]))
-        self.assertIn("🕹️ Fake Game on itch.io\nPurchases: 0\nEarnings: $0\nDownloads: 0\nViews: 203 (+8)", out)
+        self.assertIn("🕹️ Fake Game on itch.io\nPurchases: 0\nEarnings: $0\nDownloads: 0\nViews: 203 (+23)", out)  # the change since views were last shown (180)
         self.assertIn("🎉 🕹️ Fake Game on itch.io reached 200 views!", out)
 
     def test_free_game_downloads_only_at_a_milestone(self):
@@ -50,8 +50,18 @@ class ItchTest(ReportTestCase):
         self.run_main({"2026/11/20": [row("2026/11/20", 1, 10)]}, "--date", "2026-11-20", itch=free(92))
         self.assertEqual(self.run_main({"2026/11/21": []}, "--date", "2026-11-21", itch=free(95)), "")
         out = self.run_main({"2026/11/22": []}, "--date", "2026-11-22", itch=free(101))
-        self.assertIn("Downloads: 101 (+6)", out)
+        self.assertIn("Downloads: 101 (+9)", out)  # since downloads were last shown (92)
         self.assertIn("reached 100 downloads! 🤩🤩", out)
+
+    def test_minor_setting(self):
+        (self.dir / "config.toml").write_text(
+            '[steam]\nfinancial_api_key = "x"\n[report]\nminor = ["downloads"]\n' + ITCH)
+        game = lambda downloads, purchases=0: FakeItch([itch_game(downloads=downloads, purchases=purchases)])
+        self.run_main({"2026/11/20": [row("2026/11/20", 1, 10)]}, "--date", "2026-11-20", itch=game(30))
+        # A paid game's downloads are minor here: a change in them alone sends nothing.
+        self.assertEqual(self.run_main({"2026/11/21": []}, "--date", "2026-11-21", itch=game(33)), "")
+        out = self.run_main({"2026/11/22": []}, "--date", "2026-11-22", itch=game(35, purchases=1))
+        self.assertIn("Purchases: 1 (+1)\nEarnings: $0\nDownloads: 35 (+5)", out)  # since 30
 
     def test_free_game_downloads_setting(self):
         (self.dir / "config.toml").write_text(
