@@ -157,7 +157,7 @@ def daily_messages(cfg: Config, conn, args, day: date, apps: list[int], store_di
                 report.save_daily_snapshot(conn, r)
         return []
     since = report.report_period_start(conn, day)  # a missed day: show the whole period
-    out = [(Message("daily", report.format_dailies(day, reports, since)), "daily", built)]
+    out = [(Message("daily", report.format_dailies(day, reports, since, cfg.quiet)), "daily", built)]
     reached = report.format_milestones(reports)  # recorded with the daily report's totals
     if reached:
         out.append((Message("milestone", reached), "milestone", []))
@@ -194,10 +194,10 @@ def summary_messages(cfg: Config, conn, day: date, apps: list[int], items: list 
                                            product_pkgs, cfg.icon, apps, shown)]
             reports += [report.build_period(conn, start, end, cfg.app_ids, cfg.include_microtxn, p.package_ids,
                                             p.name, [], p.icon, [], shown) for p in cfg.products]
-        more = [b for b in (report.period_block(conn, i, start, end) for i in items) if b]
+        more = [b for b in (report.period_block(conn, i, start, end, cfg.quiet) for i in items) if b]
         if not reports and not more:  # nothing to show yet (e.g. totals saved only since mid-period)
             continue
-        text = report.format_period(report.period_heading(kind, start, end), reports, more)
+        text = report.format_period(report.period_heading(kind, start, end), reports, more, cfg.quiet)
         out.append((Message("summary", text), "summary", [(ref, None)]))
     return out
 
@@ -225,7 +225,7 @@ def discount_messages(cfg: Config, conn, args, day: date, first_run: bool, store
         # Reply to the message about the previous run of this sale, if it was sent.
         reply_to = next((m for s in g if s.previous
                          for m in [db.get_message_id(conn, "discount", str(s.previous.discount_id))] if m), None)
-        out.append((Message("discount", report.format_discount_group(g), reply_to), "discount", r))
+        out.append((Message("discount", report.format_discount_group(g, cfg.quiet), reply_to), "discount", r))
     return out
 
 

@@ -40,8 +40,34 @@ Views: 18,402 (+64)
 - **🏷️ Discount started today!** appears when the Steam store shows a discount on that product that wasn't on at the last report (or a different %). The first report only records what's on.
 - **Products:** the first block counts every package except those in a `[[report.product]]`, so a game + soundtrack bundle counts its game copy there and its soundtrack copy in the soundtrack block. Each block is named after the game or package in your sales data, unless you set `title` under `[report]` (or `name` in a product). Icons are optional: the game gets 🎮 and a product whose name includes "soundtrack" gets 🎵, unless you set `icon` under `[report]` or in the product (`icon = ""` for none).
 - Numbers from 1 up are rounded to whole numbers (whole dollars); smaller amounts keep their decimals, like $0.45.
+- **Lined-up numbers:** within a block, the numbers start at the same point. Telegram's font gives each letter its own width, so the labels are padded with a mix of normal and narrower spaces, measured for Telegram on Android (on iPhone, Mac or desktop they may be a little off). Long lines like bundles aren't lined up.
 - If nothing changed in any block, no message is sent that day.
 - **A missed day** (for example the computer was off) is included in the next report: the brackets cover everything since the last report, and the date line shows the period, like `21/11 - 22/11/2026`.
+
+## Quiet mode
+
+Set `quiet = true` under `[report]` for shorter messages: each line shows only its emoji and numbers. It applies to the daily report, summaries and discount-ended messages:
+
+```
+22/11/2026
+
+🎮 My Steam Game
+💿 1,240 (+3)
+💵 $5,180 (+$12)
+😢 1 (−$4)
+❤️ 3,912 (+6)
+🏷️ −40% started today
+📦 2 Puzzle Pack, 1 Cozy Games Bundle
+
+🕹️ My Steam Game on itch.io
+🛍️ 212 (+2)
+💵 $604 (+$8)
+⬇️ 1,930 (+5)
+👀 18,402 (+64)
+⭐ 4.8 (6, +2)
+```
+
+💿 copies · 💵 sales or earnings · 🛍️ purchases · ⬇️ downloads · 👀 views · 🛒 bought from wishlists · ↔️ the last run of the same sale (copies, sales).
 
 ## Milestones
 

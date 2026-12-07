@@ -26,6 +26,10 @@ weekly = false
 monthly = false
 yearly = false
 
+# Quiet mode: each line shows just its emoji and numbers ("💿 1,240 (+3)") instead
+# of a label ("Copies: 1,240 (+3)"). Off by default.
+quiet = false
+
 # A discount has ended once the Steam store page no longer shows it. Only if the
 # store can't be reached: it has ended after this many days with no discounted
 # purchases.

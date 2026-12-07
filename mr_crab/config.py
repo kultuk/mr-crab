@@ -37,6 +37,7 @@ class Config:
     weekly: bool = False   # summaries of each finished week / month / year
     monthly: bool = False
     yearly: bool = False
+    quiet: bool = False    # emoji and numbers only, without the labels ("💿 1,240 (+3)")
     itch_api_key: str = ""   # [itch]: itch.io is on once this is set
     itch_game_ids: list[int] = field(default_factory=list)  # optional; empty = all published games
     itch_icon: str = "🕹️"
@@ -97,6 +98,7 @@ def load_config(path: str | Path) -> Config:
         weekly=report.get("weekly", False) is True,
         monthly=report.get("monthly", False) is True,
         yearly=report.get("yearly", False) is True,
+        quiet=report.get("quiet", False) is True,
         itch_api_key=str(itch.get("api_key", "")),
         itch_game_ids=_app_ids(itch.get("game_ids", [])),
         itch_icon=str(itch.get("icon", "🕹️")),

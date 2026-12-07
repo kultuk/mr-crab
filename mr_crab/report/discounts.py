@@ -5,7 +5,7 @@ import re
 from dataclasses import dataclass
 from datetime import date
 
-from .formatting import label, money, number
+from .formatting import Row, label, layout, money, number
 from .data import _filter, report_packages, wishlist_purchases
 from .store import store_period
 
@@ -195,7 +195,7 @@ def all_discounts(conn, app_ids: list[int], include_microtxn: bool,
     return out
 
 
-def format_discount_group(group: list[DiscountSummary]) -> str:
+def format_discount_group(group: list[DiscountSummary], quiet: bool = False) -> str:
     """One message for a sale: its name and dates, then a block per product."""
     dm = lambda d: d.strftime("%d/%m")
     start, end = min(s.start for s in group), max(s.end for s in group)
@@ -203,16 +203,19 @@ def format_discount_group(group: list[DiscountSummary]) -> str:
     blocks = []
     for s in group:
         pct_part = f" (−{s.percentage}%)" if s.percentage else ""
-        bought = f"\n🛒 Bought from wishlists: {s.wishlist_bought:,}" if s.wishlist_bought else ""
+        bought = ([Row("🛒", "Bought from wishlists", f"{s.wishlist_bought:,}", align=False)]
+                  if s.wishlist_bought else [])
+        head = f"{label(s.icon, s.product)}{pct_part}"
         if s.discount_id < 0:  # main product with no sales in this sale
-            blocks.append(f"{label(s.icon, s.product)}{pct_part}\nNo sales{bought}")
+            blocks.append("\n".join([head, "No sales"] + layout(bought, quiet)))
             continue
-        block = (f"{label(s.icon, s.product)}{pct_part}\n"
-                 f"Copies: {s.units} ({number(s.avg_units)}/day)\n"
-                 f"Sales: {money(s.revenue)} ({money(s.avg_revenue)}/day){bought}")
+        rows = [Row("💿", "Copies", f"{s.units} ({number(s.avg_units)}/day)", labelled_icon=False),
+                Row("💵", "Sales", f"{money(s.revenue)} ({money(s.avg_revenue)}/day)", labelled_icon=False)]
+        rows += bought
         if s.previous:
             p = s.previous
             copies = f"{p.units:,} cop{'y' if p.units == 1 else 'ies'}"
-            block += f"\n↔️ Last sale was with {copies}, {money(p.revenue)}"
-        blocks.append(block)
+            rows.append(Row("↔️", None, f"Last sale was with {copies}, {money(p.revenue)}",
+                            quiet=f"{p.units:,}, {money(p.revenue)}", align=False))
+        blocks.append("\n".join([head] + layout(rows, quiet)))
     return "\n\n".join([f"🏷️ Discount ended\n{group[0].name}\n{period}"] + blocks)

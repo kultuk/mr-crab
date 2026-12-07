@@ -89,7 +89,7 @@ More about each message (milestones, summaries, discounts, reviews, alerts) is i
 
 ## Docs
 
-- [The messages](docs/messages.md): the daily report, milestones, weekly/monthly/yearly summaries, discount-ended messages, new reviews and failure alerts
+- [The messages](docs/messages.md): the daily report, quiet mode, milestones, weekly/monthly/yearly summaries, discount-ended messages, new reviews and failure alerts
 - [itch.io](docs/itch.md): adding your itch.io games, ratings and comments
 - [Setup](docs/setup.md): installing on macOS, Linux and Windows, the Steam key, first run, command-line flags and Telegram
 - [Scheduling](docs/scheduling.md): running it every day with launchd, cron or Task Scheduler, and the logs

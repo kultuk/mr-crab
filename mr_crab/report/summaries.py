@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 
 from .. import db
-from .formatting import _dmy, delta_int, format_bundles, label, money
+from .formatting import Row, _dmy, delta_int, format_bundles, label, layout, money
 from .data import _bundle_diff, _bundles_through, _filter, _totals_through, _wishlists_through, wishlist_purchases
 
 
@@ -67,23 +67,25 @@ def build_period(conn, start: date, end: date, app_ids: list[int], include_micro
     return rep
 
 
-def format_period(heading: str, reports: list[PeriodReport], more: list[str] = ()) -> str:
+def format_period(heading: str, reports: list[PeriodReport], more: list[str] = (),
+                  quiet: bool = False) -> str:
     """A summary message: the period on top, then each product's block (`more`: other stores')."""
     blocks = []
     for r in reports:
-        text = label(r.icon, r.title)
+        rows = []
         if r.units_ever or r.units:  # a game with no copies yet: just its other lines
-            text += f"\nCopies: {r.units:,}\nSales: {money(r.revenue)}"
+            rows += [Row("💿", "Copies", f"{r.units:,}", labelled_icon=False),
+                     Row("💵", "Sales", money(r.revenue), labelled_icon=False)]
         if r.refunds > 0:
-            text += f"\n😢 Refunds: {r.refunds} (−{money(r.refunded)})"
+            rows.append(Row("😢", "Refunds", f"{r.refunds} (−{money(r.refunded)})"))
         if r.wishlists is not None:
-            text += f"\n❤️ Wishlists: {r.wishlists:,} ({delta_int(r.wishlists_added)})" if r.wishlists_added \
-                else f"\n❤️ Wishlists: {r.wishlists:,}"
-        if r.wishlist_bought:
-            text += f"\n🛒 Bought from wishlists: {r.wishlist_bought:,}"
+            added = f" ({delta_int(r.wishlists_added)})" if r.wishlists_added else ""
+            rows.append(Row("❤️", "Wishlists", f"{r.wishlists:,}{added}"))
+        if r.wishlist_bought:  # left out of the alignment: its long label would push every number right
+            rows.append(Row("🛒", "Bought from wishlists", f"{r.wishlist_bought:,}", align=False))
         if r.discounts:
-            text += f"\n🏷️ Discounts: {', '.join(r.discounts)}"
+            rows.append(Row("🏷️", "Discounts", ", ".join(r.discounts), align=False))
         if r.bundles:
-            text += f"\n📦 Bundles: {format_bundles(r.bundles)}"
-        blocks.append(text)
+            rows.append(Row("📦", "Bundles", format_bundles(r.bundles), align=False))
+        blocks.append("\n".join([label(r.icon, r.title)] + layout(rows, quiet)))
     return "\n\n".join([heading] + blocks + list(more))

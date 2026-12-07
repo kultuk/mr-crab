@@ -5,7 +5,7 @@ import io
 
 from mr_crab import db
 from mr_crab.__main__ import main
-from helpers import FakeClient, row, ReportTestCase
+from helpers import FakeClient, plain, row, ReportTestCase
 
 
 class DailyTest(ReportTestCase):
@@ -99,7 +99,7 @@ class DailyTest(ReportTestCase):
             out = io.StringIO()
             with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
                 main(["--config", str(self.dir / "config.toml"), "--date", day], client=client)
-            return out.getvalue()
+            return plain(out.getvalue())
         # Bundle copies are part of Copies; this is the block's last line.
         self.assertIn("Copies: 3 (+3)\nSales: $23 (+$23)\n❤️ Wishlists: 10 (+3)\n📦 Bundles: 1 Game + Soundtrack\n",
                       run("2026-11-20"))
@@ -127,7 +127,7 @@ class DailyTest(ReportTestCase):
         out = io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
             main(["--config", str(self.dir / "config.toml"), "--date", "2026-11-20"], client=client)
-        self.assertIn("Copies: 2 (+2)", out.getvalue())
+        self.assertIn("Copies: 2 (+2)", plain(out.getvalue()))
 
     def test_resync_replaces_date(self):
         self.run_main({"2026/11/20": [row("2026/11/20", 5, 50)]}, "--date", "2026-11-20", "--dry-run")

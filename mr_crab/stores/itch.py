@@ -19,10 +19,10 @@ API = "https://api.itch.io"
 USER_AGENT = "mr-crab (+https://github.com/kultuk/mr-crab)"
 
 MEASURES = [
-    Measure("purchases", "Purchases", "{:,} purchases"),
-    Measure("earnings", "Earnings", "${:,} in earnings", money=True),
-    Measure("downloads", "Downloads", "{:,} downloads"),
-    Measure("views", "Views", "{:,} views", quiet=True),  # views alone only show at a milestone
+    Measure("purchases", "Purchases", "{:,} purchases", icon="🛍️"),
+    Measure("earnings", "Earnings", "${:,} in earnings", money=True, icon="💵"),
+    Measure("downloads", "Downloads", "{:,} downloads", icon="⬇️"),
+    Measure("views", "Views", "{:,} views", quiet=True, icon="👀"),  # views alone only show at a milestone
     Measure("ratings", "Ratings", None, line=False),  # shown as "⭐ Rating: 4.8 (6 ratings, +2)"
 ]
 
