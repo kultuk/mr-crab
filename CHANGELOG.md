@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.2 (20/12/2026)
 
 - The daily report no longer lists bundles. Their copies still count in Copies, and the weekly, monthly and yearly summaries still list them.
 
