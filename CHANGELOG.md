@@ -4,6 +4,11 @@
 
 - The daily report no longer lists bundles. Their copies still count in Copies, and the weekly, monthly and yearly summaries still list them.
 
+## 1.1.1 (20/12/2026)
+
+- **Fix:** the Steam API key and Telegram bot token no longer appear in failure alerts or the log when Steam or Telegram is down or can't be reached. If you have an older "Mr Crab failed" alert or log with a long URL in it, delete it and consider replacing the key or token.
+- **Retries:** a dropped connection or timeout to Steam is now retried, like Steam's own temporary errors.
+
 ## 1.1 (07/12/2026)
 
 - **Quiet mode:** `quiet = true` under `[report]` shows each line as just its emoji and numbers ("💿 1,240 (+3)" instead of "Copies: 1,240 (+3)"), in the daily report, summaries and discount-ended messages.

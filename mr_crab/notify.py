@@ -17,6 +17,17 @@ class Message:
     link_text: str = "🔗 Open on Steam"
 
 
+def _telegram(method, url: str, **kwargs) -> requests.Response:
+    """A Telegram request whose errors leave out the URL, because the bot token is part of it."""
+    try:
+        r = method(url, timeout=30, **kwargs)
+    except requests.RequestException as e:
+        raise RuntimeError(f"Couldn't reach Telegram ({type(e).__name__}).") from None
+    if r.status_code >= 400:
+        raise RuntimeError(f"Telegram error {r.status_code}: {r.text}")
+    return r
+
+
 class ConsoleNotifier:
     def send(self, msg: Message) -> None:
         print(msg.text + (f"\n\n{msg.link_text}: {msg.link}" if msg.link else "") + "\n")
@@ -44,9 +55,7 @@ class TelegramNotifier:
                     "link_preview_options": {"is_disabled": True}}  # no preview card under links
             if msg.reply_to and first_id is None:  # a reply still goes out if the old message is gone
                 body["reply_parameters"] = {"message_id": msg.reply_to, "allow_sending_without_reply": True}
-            r = requests.post(self.url, json=body, timeout=30)
-            if r.status_code >= 400:
-                raise RuntimeError(f"Telegram error {r.status_code}: {r.text}")
+            r = _telegram(requests.post, self.url, json=body)
             if first_id is None:
                 first_id = (r.json().get("result") or {}).get("message_id")
         return first_id
@@ -65,8 +74,7 @@ def split_text(text: str, limit: int) -> list[str]:
 
 def telegram_chat_ids(bot_token: str) -> list[tuple[int, str]]:
     """Chats that recently messaged the bot, as (chat_id, name)."""
-    r = requests.get(f"https://api.telegram.org/bot{bot_token}/getUpdates", timeout=30)
-    r.raise_for_status()
+    r = _telegram(requests.get, f"https://api.telegram.org/bot{bot_token}/getUpdates")
     seen = {}
     for u in r.json().get("result", []):
         chat = (u.get("message") or u.get("my_chat_member") or {}).get("chat")
