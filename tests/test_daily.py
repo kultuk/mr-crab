@@ -84,31 +84,22 @@ class DailyTest(ReportTestCase):
         out = self.run_main({"2026/11/21": [other]}, "--date", "2026-11-21")
         self.assertNotIn("Copies: 5", out)
 
-    def test_bundles_line(self):
-        bundle = lambda d, units, bid: dict(row(d, units, units * 3), bundleid=bid)
-        data = {"2026/11/20": [row("2026/11/20", 2, 20), bundle("2026/11/20", 1, 48)],
-                "2026/11/21": [row("2026/11/21", 1, 10), bundle("2026/11/21", 2, 55), bundle("2026/11/21", 1, 48)],
-                "2026/11/22": [row("2026/11/22", 1, 10)]}
-        names = [{"bundleid": 48, "bundle_name": "Game + Soundtrack"},
-                 {"bundleid": 55, "bundle_name": "Cute Puzzles"}]
-
-        def run(day):
-            client = FakeClient(data)
-            client.iter_detailed_sales = lambda d: iter([
-                {"results": data.get(d, []), "max_id": 1, "bundle_info": names}, {"results": [], "max_id": 1}])
-            out = io.StringIO()
-            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
-                main(["--config", str(self.dir / "config.toml"), "--date", day], client=client)
-            return plain(out.getvalue())
-        # Bundle copies are part of Copies; this is the block's last line.
-        self.assertIn("Copies: 3 (+3)\nSales: $23 (+$23)\n❤️ Wishlists: 10 (+3)\n📦 Bundles: 1 Game + Soundtrack\n",
-                      run("2026-11-20"))
-        # Each bundle with its copies since the last report, most first.
-        self.assertIn("\n📦 Bundles: 2 Cute Puzzles, 1 Game + Soundtrack\n", run("2026-11-21"))
-        self.assertNotIn("Bundles", run("2026-11-22"))  # no bundle sales: no line
-        # All of the new copies from one bundle.
-        data["2026/11/23"] = [bundle("2026/11/23", 2, 55)]
-        self.assertIn("Copies: 10 (+2)\nSales: $58 (+$6)\n❤️ Wishlists: 10\n📦 Bundles: All from Cute Puzzles", run("2026-11-23"))
+    def test_bundles_only_count_in_copies(self):
+        data = {"2026/11/20": [row("2026/11/20", 2, 20), dict(row("2026/11/20", 1, 3), bundleid=48)]}
+        client = FakeClient(data)
+        client.iter_detailed_sales = lambda d: iter([
+            {"results": data.get(d, []), "max_id": 1,
+             "bundle_info": [{"bundleid": 48, "bundle_name": "Game + Soundtrack"}]},
+            {"results": [], "max_id": 1}])
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+            main(["--config", str(self.dir / "config.toml"), "--date", "2026-11-20"], client=client)
+        out = plain(out.getvalue())
+        self.assertIn("Copies: 3 (+3)\nSales: $23 (+$23)", out)
+        self.assertNotIn("📦", out)  # bundles are listed in the summaries only
+        conn = db.connect(self.dir / "sales.db")
+        self.assertEqual(db.get_name(conn, "bundle", 48), "Game + Soundtrack")  # kept for those
+        conn.close()
 
     def test_missed_day_shows_range(self):
         data = {"2026/11/19": [row("2026/11/19", 1, 10)], "2026/11/20": [row("2026/11/20", 2, 20)],

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The daily report no longer lists bundles. Their copies still count in Copies, and the weekly, monthly and yearly summaries still list them.
+
 ## 1.1 (07/12/2026)
 
 - **Quiet mode:** `quiet = true` under `[report]` shows each line as just its emoji and numbers ("💿 1,240 (+3)" instead of "Copies: 1,240 (+3)"), in the daily report, summaries and discount-ended messages.

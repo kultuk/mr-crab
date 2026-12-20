@@ -71,7 +71,6 @@ Sales: $5,180 (+$12)
 😢 Refunds: 1 (−$4)
 ❤️ Wishlists: 3,912 (+6)
 🏷️ Discount started today! (−40%)
-📦 Bundles: 2 Puzzle Pack, 1 Cozy Games Bundle
 
 🎵 My Steam Game Soundtrack
 Copies: 85 (+1)

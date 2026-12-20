@@ -8,8 +8,8 @@ from datetime import date, timedelta
 from .. import db
 from .totals import TotalsReport
 from .formatting import (Row, layout, milestone, is_round, _change, _dmy, delta_int, delta_money,
-                         format_bundles, label, money)
-from .data import _bundle_diff, _bundles_through, _filter, _totals_through, _wishlists_through
+                         label, money)
+from .data import _filter, _totals_through, _wishlists_through
 
 
 @dataclass
@@ -28,9 +28,6 @@ class DailyReport:
     prev_refunded: float = 0.0
     wishlists: int | None = None  # outstanding wishlists, if configured
     prev_wishlists: int = 0
-    bundles: dict = field(default_factory=dict)       # bundle ID → copies sold in it, all-time
-    prev_bundles: dict = field(default_factory=dict)  # the same, at the last report
-    bundle_names: dict = field(default_factory=dict)  # bundle ID → name
     store_discount: int | None = None  # live discount % on the Steam store (None = unknown)
     discount_started: bool = False     # a discount appeared since the last report
     milestones_seen: dict = field(default_factory=dict)  # highest milestone announced, per measure
@@ -81,19 +78,8 @@ def build_daily(conn, day: date, app_ids: list[int], include_microtxn: bool,
         rep.wishlists = _wishlists_through(conn, wishlist_appids, day)
         rep.prev_wishlists = (int(snap[4]) if len(snap) == 5 else
                               _wishlists_through(conn, wishlist_appids, day - timedelta(days=1)))
-    rep.bundles = _bundles_through(conn, day, where, params)
-    prev = db.get_state(conn, f"bundles:{key}")
-    rep.prev_bundles = ({int(k): v for k, v in json.loads(prev).items()} if prev is not None
-                        else _bundles_through(conn, day - timedelta(days=1), where, params))
-    rep.bundle_names = {b: db.get_name(conn, "bundle", b) or f"Bundle {b}"
-                        for b in set(rep.bundles) | set(rep.prev_bundles)}
     rep.milestones_seen = json.loads(db.get_state(conn, f"milestones:{key}") or "{}")
     return rep
-
-
-def bundle_changes(r: DailyReport) -> list[tuple[str, int]]:
-    """(bundle name, copies) for bundles whose copies changed since the last report, most first."""
-    return _bundle_diff(r.bundles, r.prev_bundles, r.bundle_names)
 
 
 def save_daily_snapshot(conn, r, shown: bool = True) -> None:
@@ -109,7 +95,6 @@ def save_daily_snapshot(conn, r, shown: bool = True) -> None:
     wishlists = r.prev_wishlists if not shown and "wishlists" in r.minor else r.wishlists
     db.set_state(conn, r.snapshot_key, f"{r.units}|{r.revenue!r}|{r.refunds}|{r.refunded!r}"
                  + (f"|{wishlists}" if r.wishlists is not None else ""))
-    db.set_state(conn, f"bundles:{r.snapshot_key}", json.dumps(r.bundles))
     db.set_state(conn, "last_daily_day", r.day.isoformat())
     seen = dict(r.milestones_seen)
     for measure, m in _passed(r):
@@ -166,7 +151,7 @@ def has_changes(r) -> bool:
     return (r.units_delta != 0 or delta_money(r.revenue_delta) != "$0"
             or r.refunds_delta > 0 or r.discount_started
             or (wishlists and "wishlists" not in r.minor)
-            or bool(bundle_changes(r)) or bool(_passed(r)))
+            or bool(_passed(r)))
 
 
 def format_daily(r: DailyReport, quiet: bool = False) -> str:
@@ -184,12 +169,6 @@ def format_daily(r: DailyReport, quiet: bool = False) -> str:
     if r.discount_started:
         rows.append(Row("🏷️", None, f"Discount started today! (−{r.store_discount}%)",
                         quiet=f"−{r.store_discount}% started today", align=False))
-    changes = bundle_changes(r)
-    if changes:  # copies sold in bundles since the last report (already counted in Copies)
-        total = sum(n for _, n in changes)
-        what = (f"All from {changes[0][0]}" if len(changes) == 1 and total == r.units_delta
-                else format_bundles(changes))
-        rows.append(Row("📦", "Bundles", what, align=False))
     return "\n".join([label(r.icon, r.title)] + layout(rows, quiet))
 
 
