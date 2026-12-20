@@ -26,12 +26,23 @@ class SteamFinancialClient:
         self.timeout = timeout
 
     def _get(self, method: str, **params) -> dict:
+        """One API call, retried if Steam is down or can't be reached.
+
+        The key is part of the URL, which requests puts in its error texts. Errors end up
+        in alerts and the log, so they're replaced (`from None`: also in the traceback).
+        """
         params["key"] = self.key
         if self.include_view_grants:
             params["include_view_grants"] = "true"
         url = f"{BASE_URL}/{method}/v001/"
         for attempt in range(4):
-            r = self.session.get(url, params=params, timeout=self.timeout)
+            try:
+                r = self.session.get(url, params=params, timeout=self.timeout)
+            except requests.RequestException as e:
+                if attempt < 3:
+                    time.sleep(5 * 2 ** attempt)
+                    continue
+                raise SteamAPIError(f"Couldn't reach Steam ({type(e).__name__}).") from None
             if r.status_code in (429, 500, 502, 503, 504) and attempt < 3:
                 time.sleep(5 * 2 ** attempt)
                 continue
@@ -39,7 +50,8 @@ class SteamFinancialClient:
                 raise SteamAPIError(
                     f"{r.status_code} from Steam: check the Financial API key "
                     "and, if you set one, the key's IP whitelist.")
-            r.raise_for_status()
+            if r.status_code >= 400:
+                raise SteamAPIError(f"{r.status_code} from Steam ({method}).")
             data = r.json()
             return data.get("response", data)
         raise SteamAPIError(f"{method} failed after retries")
