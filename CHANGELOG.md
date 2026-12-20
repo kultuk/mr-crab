@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.2 (20/12/2026)
+
+- The daily report no longer lists bundles. Their copies still count in Copies, and the weekly, monthly and yearly summaries still list them.
+
 ## 1.1.1 (20/12/2026)
 
 - **Fix:** the Steam API key and Telegram bot token no longer appear in failure alerts or the log when Steam or Telegram is down or can't be reached. If you have an older "Mr Crab failed" alert or log with a long URL in it, delete it and consider replacing the key or token.

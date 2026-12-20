@@ -17,7 +17,6 @@ Sales: $5,180 (+$12)
 😢 Refunds: 1 (−$4)
 ❤️ Wishlists: 3,912 (+6)
 🏷️ Discount started today! (−40%)
-📦 Bundles: 2 Puzzle Pack, 1 Cozy Games Bundle
 
 🎵 My Steam Game Soundtrack
 Copies: 85 (+1)
@@ -34,13 +33,12 @@ Views: 18,402 (+64)
 - **Totals are all-time,** through the report day. The number in brackets is the change since the last report sent, so late refunds and Steam's corrections to older days count too. It's left out when nothing changed.
 - **Copies** = units sold minus refunds. A game with no copies yet (an unreleased game set in `app_id`) shows only its other lines, like wishlists.
 - **Sales** = Steam's `net_sales_usd`: after refunds and taxes, *before* Valve's cut and any withholding tax. It is not your payout.
-- **📦 Bundles** = copies sold in bundles since the last report, by bundle (already counted in Copies). "All from …" when all the new copies came from one bundle. Only shown when there were any; a bundle with the game and soundtrack counts in each block.
 - **😢 Refunds** = copies refunded since the last report, and the amount refunded to buyers (Steam's `gross_returns_usd`, which includes tax). Only shown when there were refunds.
 - **❤️ Wishlists** (your games, or those in `app_id`) = outstanding wishlists: adds − deletes − purchases − gifts, from Steam's `GetAppWishlistReporting` (GMT days). The first run downloads the whole history, one request per day.
 - **🏷️ Discount started today!** appears when the Steam store shows a discount on that product that wasn't on at the last report (or a different %). The first report only records what's on.
 - **Products:** the first block counts every package except those in a `[[report.product]]`, so a game + soundtrack bundle counts its game copy there and its soundtrack copy in the soundtrack block. Each block is named after the game or package in your sales data, unless you set `title` under `[report]` (or `name` in a product). Icons are optional: the game gets 🎮 and a product whose name includes "soundtrack" gets 🎵, unless you set `icon` under `[report]` or in the product (`icon = ""` for none).
 - Numbers from 1 up are rounded to whole numbers (whole dollars); smaller amounts keep their decimals, like $0.45.
-- **Lined-up numbers:** within a block, the numbers start at the same point. Telegram's font gives each letter its own width, so the labels are padded with a mix of normal and narrower spaces, measured for Telegram on Android (on iPhone, Mac or desktop they may be a little off). Long lines like bundles aren't lined up.
+- **Lined-up numbers:** within a block, the numbers start at the same point. Telegram's font gives each letter its own width, so the labels are padded with a mix of normal and narrower spaces, measured for Telegram on Android (on iPhone, Mac or desktop they may be a little off). Long lines, like a summary's bundles, aren't lined up.
 - If nothing changed in any block, no message is sent that day.
 - **Minor rows:** to skip the report when only some rows changed, list them in `minor` under `[report]`, for example `minor = ["wishlists"]`. The change isn't lost: the next report that goes out shows all of it ("❤️ Wishlists: 3,918 (+6)" after three quiet days of +2), and a milestone still sends a report. It can list `wishlists`, and for itch.io `purchases`, `earnings`, `downloads`, `views` and `ratings`.
 - **A missed day** (for example the computer was off) is included in the next report: the brackets cover everything since the last report, and the date line shows the period, like `21/11 - 22/11/2026`.
@@ -58,7 +56,6 @@ Set `quiet = true` under `[report]` for shorter messages: each line shows only i
 😢 1 (−$4)
 ❤️ 3,912 (+6)
 🏷️ −40% started today
-📦 2 Puzzle Pack, 1 Cozy Games Bundle
 
 🕹️ My Steam Game on itch.io
 🛍️ 212 (+2)
@@ -102,6 +99,7 @@ Sales: $5
 ```
 
 - **🛒 Bought from wishlists** = wishlisted copies bought in the period (Steam's wishlist data, GMT days). Also shown in discount-ended messages, for the game.
+- **📦 Bundles** = copies sold in each bundle in the period (already counted in Copies). A bundle with the game and soundtrack counts in each block. Only summaries list them; the daily report doesn't.
 - The numbers are for that period only. Refunds, discounts and bundles only appear when there were any; yearly summaries leave out discounts.
 - Turn them on under `[report]`: `weekly = true`, `monthly = true`, `yearly = true` (all off by default). The daily report is on unless you set `daily = false`.
 - Each summary is sent once, after Steam has published the period's last day. When you first turn one on, you get the latest finished period (e.g. last month).
