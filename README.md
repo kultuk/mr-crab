@@ -102,7 +102,7 @@ More about each message (milestones, summaries, discounts, reviews, alerts) is i
 .venv/bin/python -m unittest discover tests
 ```
 
-The tests use fake Steam and itch.io clients (`tests/helpers.py`) and are split by area: `test_daily.py`, `test_summaries.py`, `test_discounts.py`, `test_reviews.py`, `test_itch.py`, `test_format.py` and `test_cli.py`.
+The tests use fake Steam and itch.io clients (`tests/helpers.py`) and are split by area: `test_daily.py`, `test_summaries.py`, `test_discounts.py`, `test_reviews.py`, `test_itch.py`, `test_format.py`, `test_secrets.py` and `test_cli.py`.
 
 On GitHub they run automatically on every push (`.github/workflows/tests.yml`), on Linux and Windows with Python 3.11 (the oldest supported version). They need no keys or secrets.
 
